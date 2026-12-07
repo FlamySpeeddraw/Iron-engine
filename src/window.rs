@@ -1,7 +1,10 @@
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 
 use crate::error::{EngineError, EngineResult};
+use crate::graphics::vertex_array::{VertexArrayId, VertexLayout};
+use crate::graphics::vertex_buffer::{BufferUsage, VertexBufferId};
 use crate::renderer::Renderer;
+use crate::graphics::shader::ShaderId;
 
 pub type WindowId = u64;
 type RenderCallback = Box<dyn FnMut(&mut Window, f32)>;
@@ -46,7 +49,7 @@ pub struct Window {
 impl Window {
     pub(crate) fn new<F>(glfw: &mut Glfw, id: WindowId, config: WindowConfig, render: F) -> EngineResult<Window> where F: FnMut(&mut Window, f32) + 'static  {
         let (window, events, gl) = Self::init_window(glfw, &config)?;
-        let renderer = Renderer::new(gl, config.clear_color);
+        let renderer = Renderer::new(id, gl, config.clear_color);
         renderer.init();
 
         Ok(Self { id, window, events, renderer, render_callback: Some(Box::new(render)) })
@@ -185,5 +188,61 @@ impl Window {
     pub(crate) fn shutdown(&mut self) {
         self.make_current();
         drop(self.render_callback.take());
+        self.renderer.shutdown();
+    }
+
+
+    pub fn create_shader(&mut self, vertex_source: &str, fragment_source: &str) -> EngineResult<ShaderId> {
+        self.make_current();
+
+        self.renderer.create_shader(vertex_source, fragment_source)
+    }
+
+
+    pub fn bind_shader(&mut self, id: ShaderId) -> bool {
+        self.make_current();
+        self.renderer.bind_shader(id)
+    }
+
+
+    pub fn unbind_shader(&mut self) {
+        self.make_current();
+        self.renderer.unbind_shader();
+    }
+
+
+    pub fn delete_shader(&mut self, id: ShaderId) -> bool {
+        self.make_current();
+        self.renderer.delete_shader(id)
+    }
+
+
+    pub fn create_vertex_buffer(&mut self, data: &[f32], usage: BufferUsage) -> EngineResult<VertexBufferId> {
+        self.make_current();
+        self.renderer.create_vertex_buffer(data, usage)
+    }
+
+
+    pub fn delete_vertex_buffer(&mut self, id: VertexBufferId) -> bool {
+        self.make_current();
+        self.renderer.delete_vertex_buffer(id)
+    }
+
+
+    pub fn create_vertex_array(&mut self, buffer: VertexBufferId, layout: &VertexLayout) -> EngineResult<VertexArrayId> {
+        self.make_current();
+        self.renderer.create_vertex_array(buffer, layout)
+    }
+
+
+    pub fn delete_vertex_array(&mut self, id: VertexArrayId) -> bool {
+        self.make_current();
+        self.renderer.delete_vertex_array(id)
+    }
+
+
+    pub fn draw_triangles(&mut self, array: VertexArrayId, shader: ShaderId) -> EngineResult<()> {
+        self.make_current();
+        self.renderer.draw_triangles(array, shader)
     }
 }

@@ -4,7 +4,15 @@ use std::fmt;
 pub enum EngineError {
     GlfwInit(glfw::InitError),
     WindowCreation { title: String, width: u32, height: u32 },
-    OpenGlContextCreation
+    OpenGlContextCreation,
+    ShaderCreation(String),
+    ShaderCompilation { stage: &'static str, log: String },
+    ShaderLinking(String),
+    BufferCreation(String),
+    VertexArrayCreation(String),
+    InvalidVertexBuffer,
+    InvalidVertexLayout,
+    InvalidGraphicsResource
 }
 
 impl fmt::Display for EngineError {
@@ -20,6 +28,38 @@ impl fmt::Display for EngineError {
 
             Self::OpenGlContextCreation => {
                 write!(f, "Unable to initialize OpenGL context")
+            }
+
+            Self::ShaderCreation(error) => {
+                write!(f, "Unable to create shader: {}", error)
+            }
+
+            Self::ShaderCompilation { stage, log } => {
+                write!(f, "{} shader compilation failed:\n{}", stage, log)
+            }
+
+            Self::ShaderLinking(log) => {
+                write!(f, "Shader linking failed:\n{}", log)
+            }
+
+            Self::BufferCreation(error) => {
+                write!(f, "Unable to create buffer: {}", error)
+            }
+
+            Self::VertexArrayCreation(error) => {
+                write!(f, "Unable to create vertex array: {}", error)
+            }
+
+            Self::InvalidVertexBuffer => {
+                write!(f, "Invalid vertex buffer")
+            }
+
+            Self::InvalidVertexLayout => {
+                write!(f, "Invalid vertex layout")
+            }
+
+            Self::InvalidGraphicsResource => {
+                write!(f, "Invalid graphics resource")
             }
         }
     }
