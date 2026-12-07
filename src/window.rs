@@ -1,7 +1,7 @@
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
-use glow::HasContext;
 
 use crate::error::{EngineError, EngineResult};
+use crate::renderer::Renderer;
 
 pub type WindowId = u64;
 type RenderCallback = Box<dyn FnMut(&mut Window, f32)>;
@@ -38,17 +38,18 @@ impl Default for WindowConfig {
 pub struct Window {
     id: WindowId,
     render_callback: Option<RenderCallback>,
-    gl: glow::Context,
+    renderer: Renderer,
     events: GlfwReceiver<(f64, WindowEvent)>,
-    clear_color: [f32; 4],
     window: PWindow
 }
 
 impl Window {
     pub(crate) fn new<F>(glfw: &mut Glfw, id: WindowId, config: WindowConfig, render: F) -> EngineResult<Window> where F: FnMut(&mut Window, f32) + 'static  {
         let (window, events, gl) = Self::init_window(glfw, &config)?;
+        let renderer = Renderer::new(gl, config.clear_color);
+        renderer.init();
 
-        Ok(Self { id, window, events, gl, render_callback: Some(Box::new(render)), clear_color: config.clear_color })
+        Ok(Self { id, window, events, renderer, render_callback: Some(Box::new(render)) })
     }
     
 
@@ -75,13 +76,6 @@ impl Window {
             VSync::Disabled => glfw::SwapInterval::None,
             VSync::Enabled => glfw::SwapInterval::Sync(1)
         });
-
-        let (width, height) = window.get_framebuffer_size();
-
-        unsafe {
-            gl.viewport(0, 0, width, height);
-            gl.enable(glow::DEPTH_TEST);
-        }
 
         Ok((window, events, gl))
     }
@@ -116,14 +110,9 @@ impl Window {
 
 
     fn begin_frame(&self) {
-        let [r, g, b, a] = self.clear_color;
         let (width, height) = self.framebuffer_size();
 
-        unsafe {
-            self.gl.viewport(0, 0, width, height);
-            self.gl.clear_color(r, g, b, a);
-            self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
-        }
+        self.renderer.begin_frame(width, height);
     }
 
 
@@ -133,7 +122,17 @@ impl Window {
 
 
     pub fn set_clear_color(&mut self, r: f32, g: f32, b: f32, a: f32) {
-        self.clear_color = [r, g, b, a];
+        self.renderer.set_clear_color(r, g, b, a);
+    }
+
+
+    pub fn renderer(&self) -> &Renderer {
+        &self.renderer
+    }
+
+
+    pub fn renderer_mut(&mut self) -> &mut Renderer {
+        &mut self.renderer
     }
 
 
@@ -175,11 +174,6 @@ impl Window {
             && !self.window.is_iconified()
             && width > 0
             && height > 0
-    }
-
-    
-    pub(crate) fn gl(&self) -> &glow::Context {
-        &self.gl
     }
 
 
