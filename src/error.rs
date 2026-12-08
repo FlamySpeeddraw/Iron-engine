@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, path::PathBuf};
 
 #[derive(Debug)]
 pub enum EngineError {
@@ -12,7 +12,8 @@ pub enum EngineError {
     VertexArrayCreation(String),
     InvalidVertexBuffer,
     InvalidVertexLayout,
-    InvalidGraphicsResource
+    InvalidGraphicsResource,
+    ShaderFileRead { path: PathBuf, source: std::io::Error }
 }
 
 impl fmt::Display for EngineError {
@@ -61,11 +62,22 @@ impl fmt::Display for EngineError {
             Self::InvalidGraphicsResource => {
                 write!(f, "Invalid graphics resource")
             }
+
+            Self::ShaderFileRead { path, source } => {
+                write!(f, "Unable to read shader file '{}': {}", path.display(), source)
+            }
         }
     }
 }
 
-impl std::error::Error for EngineError {}
+impl std::error::Error for EngineError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::ShaderFileRead { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
 
 impl From<glfw::InitError> for EngineError {
     fn from(error: glfw::InitError) -> Self {

@@ -3,6 +3,9 @@ use glow::HasContext;
 use crate::error::{EngineError, EngineResult};
 use crate::window::WindowId;
 
+use std::fs;
+use std::path::Path;
+
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct ShaderId {
@@ -88,6 +91,21 @@ impl Shader {
         unsafe {
             gl.use_program(Some(self.program));
         }
+    }
+
+
+    pub(crate) fn from_files(gl: &glow::Context, vertex_path: &Path, fragment_path: &Path) -> EngineResult<Self> {
+        let vertex_source = Self::read_source(vertex_path)?;
+        let fragment_source = Self::read_source(fragment_path)?;
+
+        Self::new(gl, &vertex_source, &fragment_source)
+    }
+
+
+    fn read_source(path: &Path) -> EngineResult<String> {
+        fs::read_to_string(path).map_err(|source| {
+            EngineError::ShaderFileRead { path: path.to_path_buf(), source }
+        })
     }
 
 

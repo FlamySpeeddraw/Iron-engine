@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, path::Path};
 
 use glow::HasContext;
 
@@ -72,12 +72,25 @@ impl Renderer {
 
     pub(crate) fn create_shader(&mut self, vertex_source: &str, fragment_source: &str) -> EngineResult<ShaderId> {
         let shader = Shader::new(&self.gl, vertex_source, fragment_source)?;
+
+        Ok(self.register_shader(shader))
+    }
+
+
+    pub(crate) fn create_shader_from_files(&mut self, vertex_path: &Path, fragment_path: &Path) -> EngineResult<ShaderId> {
+        let shader = Shader::from_files(&self.gl, vertex_path, fragment_path)?;
+
+        Ok(self.register_shader(shader))
+    }
+
+
+    fn register_shader(&mut self, shader: Shader) -> ShaderId {
         let id = ShaderId { owner: self.owner, index: self.next_shader_id };
 
         self.next_shader_id += 1;
         self.shaders.insert(id, shader);
 
-        Ok(id)
+        id
     }
 
 

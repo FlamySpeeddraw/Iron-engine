@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use glfw::{Action, Context, Glfw, GlfwReceiver, Key, PWindow, WindowEvent};
 
 use crate::error::{EngineError, EngineResult};
@@ -124,7 +126,7 @@ impl Window {
     }
 
 
-    pub(crate) fn render(&mut self, delta_time: f32) {
+    pub(crate) fn render(&mut self, delta_time: f32) -> EngineResult<()> {
         self.begin_frame();
 
         if let Some(mut handler) = self.handler.take() {
@@ -228,6 +230,13 @@ impl Window {
         self.make_current();
 
         self.renderer.create_shader(vertex_source, fragment_source)
+    }
+
+
+    pub fn create_shader_from_files(&mut self, vertex_path: impl AsRef<Path>, fragment_path: impl AsRef<Path>) -> EngineResult<ShaderId> {
+        self.make_current();
+
+        self.renderer.create_shader_from_files(vertex_path.as_ref(), fragment_path.as_ref())
     }
 
 
