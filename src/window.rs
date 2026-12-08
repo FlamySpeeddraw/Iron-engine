@@ -5,9 +5,9 @@ use crate::graphics::vertex_array::{VertexArrayId, VertexLayout};
 use crate::graphics::vertex_buffer::{BufferUsage, VertexBufferId};
 use crate::renderer::Renderer;
 use crate::graphics::shader::ShaderId;
+use crate::window_handler::WindowHandler;
 
 pub type WindowId = u64;
-type RenderCallback = Box<dyn FnMut(&mut Window, f32)>;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VSync {
@@ -40,19 +40,41 @@ impl Default for WindowConfig {
 
 pub struct Window {
     id: WindowId,
-    render_callback: Option<RenderCallback>,
+    handler: Option<Box<dyn WindowHandler>>,
     renderer: Renderer,
     events: GlfwReceiver<(f64, WindowEvent)>,
     window: PWindow
 }
 
 impl Window {
-    pub(crate) fn new<F>(glfw: &mut Glfw, id: WindowId, config: WindowConfig, render: F) -> EngineResult<Window> where F: FnMut(&mut Window, f32) + 'static  {
+    pub(crate) fn new<H>(glfw: &mut Glfw, id: WindowId, config: WindowConfig, handler: H) -> EngineResult<Self> where H: WindowHandler + 'static  {
         let (window, events, gl) = Self::init_window(glfw, &config)?;
         let renderer = Renderer::new(id, gl, config.clear_color);
         renderer.init();
 
-        Ok(Self { id, window, events, renderer, render_callback: Some(Box::new(render)) })
+        let mut window = Self { id, window, events, renderer, handler: Some(Box::new(handler)) };
+
+        if let Err(error) = window.init() {
+            window.shutdown();
+            return Err(error);
+        }
+
+        Ok(window)
+    }
+
+
+    fn init(&mut self) -> EngineResult<()> {
+        self.make_current();
+
+        if let Some(mut handler) = self.handler.take() {
+            let result = handler.on_init(self);
+
+            self.handler = Some(handler);
+
+            result
+        } else {
+            Ok(())
+        }
     }
     
 
@@ -105,9 +127,14 @@ impl Window {
     pub(crate) fn render(&mut self, delta_time: f32) {
         self.begin_frame();
 
-        if let Some(mut callback) = self.render_callback.take() {
-            callback(self, delta_time);
-            self.render_callback = Some(callback);
+        if let Some(mut handler) = self.handler.take() {
+            let result = handler.on_render(self, delta_time);
+
+            self.handler = Some(handler);
+
+            result
+        } else {
+            Ok(())
         }
     }
 
@@ -187,7 +214,12 @@ impl Window {
 
     pub(crate) fn shutdown(&mut self) {
         self.make_current();
-        drop(self.render_callback.take());
+        
+        if let Some(mut handler) = self.handler.take() {
+            handler.on_destroy(self);
+            drop(handler);
+        }
+        
         self.renderer.shutdown();
     }
 

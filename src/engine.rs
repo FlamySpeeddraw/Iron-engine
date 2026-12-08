@@ -1,6 +1,6 @@
 use glfw::Glfw;
 
-use crate::{error::EngineResult, window::{Window, WindowId, WindowConfig}};
+use crate::{error::EngineResult, window::{Window, WindowConfig, WindowId}, window_handler::WindowHandler};
 
 pub struct Engine {
     windows: Vec<Window>,
@@ -22,10 +22,10 @@ impl Engine {
     }
 
 
-    pub fn create_window<F>(&mut self, config: WindowConfig, render: F) -> EngineResult<WindowId> where F: FnMut(&mut Window, f32) + 'static {
+    pub fn create_window<H>(&mut self, config: WindowConfig, handler: H) -> EngineResult<WindowId> where H: WindowHandler + 'static {
         let id = self.next_window_id;
 
-        let window = Window::new(&mut self.glfw, id, config, render)?;
+        let window = Window::new(&mut self.glfw, id, config, handler)?;
         
         self.next_window_id += 1;
         self.windows.push(window);
@@ -39,7 +39,7 @@ impl Engine {
     }
 
 
-    pub fn run<F>(&mut self, mut update: F) where F: FnMut(f32) {
+    pub fn run<F>(&mut self, mut update: F) -> EngineResult<()> where F: FnMut(f32) {
         let mut last_time = self.glfw.get_time();
 
         while !self.windows.is_empty() {
@@ -62,7 +62,7 @@ impl Engine {
                 }
 
                 window.make_current();
-                window.render(self.delta_time);
+                window.render(self.delta_time)?;
 
                 if window.is_open() {
                     window.swap_buffers();
@@ -82,6 +82,8 @@ impl Engine {
                 self.glfw.wait_events_timeout(0.05);
             }
         }
+
+        Ok(())
     }
 }
 
