@@ -3,7 +3,7 @@ use std::path::Path;
 
 use glfw::{Context, PWindow};
 
-use crate::error::EngineResult;
+use crate::{error::EngineResult, graphics::mesh::MeshId};
 
 use super::{renderer::Renderer,shader::ShaderId,vertex_buffer::{VertexBufferId, BufferUsage},vertex_array::{VertexArrayId, VertexLayout}};
 
@@ -138,5 +138,31 @@ impl<'a> RenderContext<'a> {
         self.ensure_current();
 
         self.renderer.draw_triangles(array, shader)
+    }
+
+
+    pub fn create_mesh(&mut self, vertices: &[f32], indices: &[u32], layout: &VertexLayout) -> EngineResult<MeshId> {
+        self.create_mesh_with_usage(vertices, indices, layout, BufferUsage::Static)
+    }
+
+
+    pub fn create_mesh_with_usage(&mut self, vertices: &[f32], indices: &[u32], layout: &VertexLayout, usage: BufferUsage) -> EngineResult<MeshId> {
+        self.ensure_current();
+
+        self.renderer.create_mesh(vertices, indices, layout, usage)
+    }
+
+
+    pub fn draw_mesh(&mut self, mesh: MeshId, shader: ShaderId) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.draw_mesh(mesh, shader)
+    }
+
+
+    pub fn delete_mesh(&mut self, id: MeshId) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.delete_mesh(id)
     }
 }

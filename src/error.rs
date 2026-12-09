@@ -15,7 +15,10 @@ pub enum EngineError {
     InvalidGraphicsResource,
     ShaderFileRead { path: PathBuf, source: std::io::Error },
     ResourceInUse,
-    OpenGlError(u32)
+    OpenGlError(u32),
+    InvalidIndexBuffer,
+    InvalidIndexCount,
+    IndexOutOfBounds { index: u32, vertex_count: usize }
 }
 
 impl fmt::Display for EngineError {
@@ -75,6 +78,18 @@ impl fmt::Display for EngineError {
 
             Self::OpenGlError(code) => {
                 write!(f, "OpenGL error: 0x{:04X}", code)
+            }
+
+            Self::InvalidIndexBuffer => {
+                write!(f, "Invalid index buffer")
+            }
+
+            Self::InvalidIndexCount => {
+                write!(f, "Triangle index count must be a multiple of 3")
+            }
+
+            Self::IndexOutOfBounds { index, vertex_count } => {
+                write!(f, "Index {} is out of bounds for {} vertices", index, vertex_count)
             }
         }
     }

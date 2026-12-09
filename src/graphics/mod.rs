@@ -5,6 +5,8 @@ mod shader;
 mod vertex_buffer;
 mod vertex_array;
 mod render_context;
+mod index_buffer;
+mod mesh;
 
 pub(crate) use renderer::Renderer;
 
@@ -28,4 +30,9 @@ pub use vertex_array::{
     VertexArrayResource,
     VertexAttribute,
     VertexLayout,
+};
+
+pub use mesh::{
+    MeshId,
+    MeshResource,
 };

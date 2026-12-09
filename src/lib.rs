@@ -30,4 +30,5 @@ pub use graphics::{
     VertexAttribute,
     VertexLayout,
     BufferUsage,
+    MeshId,
 };
