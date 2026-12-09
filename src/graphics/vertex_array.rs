@@ -1,12 +1,12 @@
 use glow::HasContext;
 
-use crate::{error::{EngineError, EngineResult}, graphics::vertex_buffer::{VertexBuffer, VertexBufferId}, window::WindowId};
+use crate::{error::{EngineError, EngineResult}, graphics::{resource::ResourceId, vertex_buffer::{VertexBuffer, VertexBufferId}}};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct VertexArrayId {
-    pub(crate) owner: WindowId,
-    pub(crate) index: u64,
-}
+
+pub enum VertexArrayResource {}
+
+
+pub type VertexArrayId = ResourceId<VertexArrayResource>;
 
 
 #[derive(Debug, Clone, Copy)]
@@ -85,10 +85,10 @@ impl VertexArray {
         }
 
         unsafe {
-            let max_attributes = gl.get_parameter_i32(glow::MAX_VERTEX_ATTRIBS) as u32;
+            let max_attributes = gl.get_parameter_i32(glow::MAX_VERTEX_ATTRIBS);
 
             if layout.attributes.iter().any(|attribute| {
-                attribute.location >= max_attributes
+                attribute.location >= max_attributes as u32
             }) {
                 return Err(EngineError::InvalidVertexLayout);
             }
@@ -103,8 +103,16 @@ impl VertexArray {
                 gl.vertex_attrib_pointer_f32(attribute.location, attribute.components, glow::FLOAT, false, layout.stride, attribute.offset);
             }
 
+            let error = gl.get_error();
+
             gl.bind_vertex_array(None);
             gl.bind_buffer(glow::ARRAY_BUFFER, None);
+
+            if error != glow::NO_ERROR {
+                gl.delete_vertex_array(array);
+
+                return Err(EngineError::OpenGlError(error));
+            }
 
             Ok(Self { array, vertex_buffer: buffer_id, vertex_count: vertex_count as i32 })
         }
@@ -128,5 +136,49 @@ impl VertexArray {
         unsafe {
             gl.delete_vertex_array(self.array);
         }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+
+    #[test]
+    fn valid_position_layout() {
+        let layout = VertexLayout::new(12, vec![VertexAttribute { location: 0, components: 3, offset: 0 }]);
+
+        assert!(layout.is_valid());
+    }
+
+
+    #[test]
+    fn invalid_stride() {
+        let layout = VertexLayout::new(0, vec![]);
+
+        assert!(!layout.is_valid());
+    }
+
+
+    #[test]
+    fn attribute_exceeds_stride() {
+        let layout = VertexLayout::new(12, vec![VertexAttribute { location: 0, components: 4, offset: 0 }]);
+
+        assert!(!layout.is_valid());
+    }
+
+    #[test]
+    fn duplicate_attribute_locations() {
+        let layout = VertexLayout::new(24, vec![VertexAttribute { location: 0, components: 3, offset: 0 }, VertexAttribute { location: 0, components: 3, offset: 12 }]);
+
+        assert!(!layout.is_valid());
+    }
+
+    #[test]
+    fn valid_interleaved_layout() {
+        let layout = VertexLayout::new(32, vec![VertexAttribute { location: 0, components: 3, offset: 0 }, VertexAttribute { location: 1, components: 3, offset: 12 }, VertexAttribute { location: 2, components: 2, offset: 24 }]);
+
+        assert!(layout.is_valid());
     }
 }

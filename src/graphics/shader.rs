@@ -1,20 +1,19 @@
 use glow::HasContext;
 
 use crate::error::{EngineError, EngineResult};
-use crate::window::WindowId;
+use crate::graphics::resource::ResourceId;
 
 use std::fs;
 use std::path::Path;
 
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct ShaderId {
-    pub(crate) owner: WindowId,
-    pub(crate) index: u64,
-}
+pub enum ShaderResource {}
 
 
-pub struct Shader {
+pub type ShaderId = ResourceId<ShaderResource>;
+
+
+pub(crate) struct Shader {
     program: glow::NativeProgram
 }
 

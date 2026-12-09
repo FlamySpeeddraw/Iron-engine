@@ -1,39 +1,31 @@
-use std::{collections::HashMap, path::Path};
+use std::path::Path;
 
 use glow::HasContext;
 
-use crate::{error::{EngineError, EngineResult}, graphics::{vertex_array::{VertexArray, VertexArrayId, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId}}, window::WindowId};
+use crate::{error::{EngineError, EngineResult}, graphics::{debug::DebugOutput, resource::{RendererId, ResourceStorage}, shader::ShaderResource, vertex_array::{VertexArray, VertexArrayId, VertexArrayResource, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId, VertexBufferResource}}};
 
 use super::shader::{Shader, ShaderId};
 
-pub struct Renderer {
-    owner: WindowId,
+pub(crate) struct Renderer {
     gl: glow::Context,
+    debug: DebugOutput,
     clear_color: [f32; 4],
-    shaders: HashMap<ShaderId, Shader>,
-    next_shader_id: u64,
-    vertex_buffers: HashMap<VertexBufferId, VertexBuffer>,
-    next_vertex_buffer_id: u64,
-    vertex_arrays: HashMap<VertexArrayId, VertexArray>,
-    next_vertex_array_id: u64
+    shaders: ResourceStorage<Shader, ShaderResource>,
+    vertex_buffers: ResourceStorage<VertexBuffer, VertexBufferResource>,
+    vertex_arrays: ResourceStorage<VertexArray, VertexArrayResource>
 }
 
 
 impl Renderer {
-    pub(crate) fn new(owner: WindowId, gl: glow::Context, clear_color: [f32; 4]) -> Self {
-        Self { owner, gl, clear_color, shaders: HashMap::new(), next_shader_id: 0, vertex_buffers: HashMap::new(), next_vertex_buffer_id: 0, vertex_arrays: HashMap::new(), next_vertex_array_id: 0 }
-    }
+    pub(crate) fn new(mut gl: glow::Context, clear_color: [f32; 4], debug_enabled: bool) -> Self {
+        let owner = RendererId::new();
+        let debug = DebugOutput::new(&mut gl, debug_enabled);
 
-
-    pub(crate) fn init(&self) {
         unsafe {
-            self.gl.enable(glow::DEPTH_TEST);
+            gl.enable(glow::DEPTH_TEST);
         }
-    }
-
-
-    pub(crate) fn gl(&self) -> &glow::Context {
-        &self.gl
+        
+        Self { gl, debug, clear_color, shaders: ResourceStorage::new(owner), vertex_buffers: ResourceStorage::new(owner), vertex_arrays: ResourceStorage::new(owner) }
     }
 
 
@@ -70,37 +62,31 @@ impl Renderer {
     }
 
 
+    pub(crate) fn end_frame(&self) {
+        self.debug.check_errors(&self.gl, "End frame");
+    }
+
+
     pub(crate) fn create_shader(&mut self, vertex_source: &str, fragment_source: &str) -> EngineResult<ShaderId> {
         let shader = Shader::new(&self.gl, vertex_source, fragment_source)?;
 
-        Ok(self.register_shader(shader))
+        Ok(self.shaders.insert(shader))
     }
 
 
     pub(crate) fn create_shader_from_files(&mut self, vertex_path: &Path, fragment_path: &Path) -> EngineResult<ShaderId> {
         let shader = Shader::from_files(&self.gl, vertex_path, fragment_path)?;
 
-        Ok(self.register_shader(shader))
+        Ok(self.shaders.insert(shader))
     }
 
 
-    fn register_shader(&mut self, shader: Shader) -> ShaderId {
-        let id = ShaderId { owner: self.owner, index: self.next_shader_id };
+    pub(crate) fn bind_shader(&self, id: ShaderId) -> EngineResult<()> {
+        let shader = self.shaders.get(id).ok_or(EngineError::InvalidGraphicsResource)?;
 
-        self.next_shader_id += 1;
-        self.shaders.insert(id, shader);
+        shader.bind(&self.gl);
 
-        id
-    }
-
-
-    pub(crate) fn bind_shader(&self, id: ShaderId) -> bool {
-        if let Some(shader) = self.shaders.get(&id) {
-            shader.bind(&self.gl);
-            true
-        } else {
-            false
-        }
+        Ok(())
     }
 
 
@@ -111,62 +97,53 @@ impl Renderer {
     }
 
 
-    pub(crate) fn delete_shader(&mut self, id: ShaderId) -> bool {
-        if let Some(shader) = self.shaders.remove(&id) {
-            shader.destroy(&self.gl);
-            true
-        } else {
-            false
-        }
+    pub(crate) fn delete_shader(&mut self, id: ShaderId) -> EngineResult<()> {
+        let shader = self.shaders.remove(id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        self.unbind_shader();
+
+        shader.destroy(&self.gl);
+
+        Ok(())
     }
 
 
     pub(crate) fn create_vertex_buffer(&mut self, data: &[f32], usage: BufferUsage) -> EngineResult<VertexBufferId> {
         let buffer = VertexBuffer::new(&self.gl, data, usage)?;
-        let id = VertexBufferId { owner: self.owner, index: self.next_vertex_buffer_id };
-        
-        self.next_vertex_buffer_id += 1;
-        self.vertex_buffers.insert(id, buffer);
 
-        Ok(id)
+        Ok(self.vertex_buffers.insert(buffer))
     }
 
 
-    pub(crate) fn delete_vertex_buffer(&mut self, id: VertexBufferId) -> bool {
+    pub(crate) fn delete_vertex_buffer(&mut self, id: VertexBufferId) -> EngineResult<()> {
         if self.vertex_arrays.values().any(|array| {
             array.vertex_buffer() == id
         }) {
-            return false;
+            return Err(EngineError::ResourceInUse);
         }
 
-        if let Some(buffer) = self.vertex_buffers.remove(&id) {
-            buffer.destroy(&self.gl);
-            true
-        } else {
-            false
-        }
+        let buffer = self.vertex_buffers.remove(id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        buffer.destroy(&self.gl);
+
+        Ok(())
     }
 
 
     pub(crate) fn create_vertex_array(&mut self, buffer_id: VertexBufferId, layout: &VertexLayout) -> EngineResult<VertexArrayId> {
-        let buffer = self.vertex_buffers.get(&buffer_id).ok_or(EngineError::InvalidGraphicsResource)?;
+        let buffer = self.vertex_buffers.get(buffer_id).ok_or(EngineError::InvalidGraphicsResource)?;
         let array = VertexArray::new(&self.gl, buffer_id, buffer, layout)?;
-        let id = VertexArrayId { owner: self.owner, index: self.next_vertex_array_id };
 
-        self.next_vertex_array_id += 1;
-        self.vertex_arrays.insert(id, array);
-
-        Ok(id)
+        Ok(self.vertex_arrays.insert(array))
     }
 
 
-    pub(crate) fn delete_vertex_array(&mut self, id: VertexArrayId) -> bool {
-        if let Some(array) = self.vertex_arrays.remove(&id) {
-            array.destroy(&self.gl);
-            true
-        } else {
-            false
-        }
+    pub(crate) fn delete_vertex_array(&mut self, id: VertexArrayId) -> EngineResult<()> {
+        let array = self.vertex_arrays.remove(id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        array.destroy(&self.gl);
+
+        Ok(())
     }
 
 
@@ -178,23 +155,26 @@ impl Renderer {
             self.gl.bind_buffer(glow::ARRAY_BUFFER, None);
         }
 
-        for (_, array) in self.vertex_arrays.drain() {
+        for array in self.vertex_arrays.drain() {
             array.destroy(&self.gl);
         }
 
-        for (_, buffer) in self.vertex_buffers.drain() {
+        for buffer in self.vertex_buffers.drain() {
             buffer.destroy(&self.gl);
         }
 
-        for (_, shader) in self.shaders.drain() {
+        for shader in self.shaders.drain() {
             shader.destroy(&self.gl);
         }
+
+        self.debug.check_errors(&self.gl, "Renderer shutdown");
+        self.debug.shutdown(&self.gl);
     }
 
 
     pub(crate) fn draw_triangles(&self, array_id: VertexArrayId, shader_id: ShaderId) -> EngineResult<()> {
-        let array = self.vertex_arrays.get(&array_id).ok_or(EngineError::InvalidGraphicsResource)?;
-        let shader = self.shaders.get(&shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+        let array = self.vertex_arrays.get(array_id).ok_or(EngineError::InvalidGraphicsResource)?;
+        let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
 
         shader.bind(&self.gl);
         array.bind(&self.gl);

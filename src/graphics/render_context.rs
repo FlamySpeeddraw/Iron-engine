@@ -1,0 +1,142 @@
+
+use std::path::Path;
+
+use glfw::{Context, PWindow};
+
+use crate::error::EngineResult;
+
+use super::{renderer::Renderer,shader::ShaderId,vertex_buffer::{VertexBufferId, BufferUsage},vertex_array::{VertexArrayId, VertexLayout}};
+
+
+pub struct RenderContext<'a> {
+    window: &'a mut PWindow,
+    renderer: &'a mut Renderer,
+}
+
+
+impl<'a> RenderContext<'a> {
+    pub(crate) fn new(window: &'a mut PWindow, renderer: &'a mut Renderer) -> Self {
+        let mut context = Self { window, renderer };
+
+        context.ensure_current();
+
+        context
+    }
+
+
+    fn ensure_current(&mut self) {
+        if !self.window.is_current() {
+            self.window.make_current();
+        }
+    }
+
+
+    pub fn set_clear_color(&mut self, r: f32, g: f32, b: f32, a: f32) {
+        self.renderer.set_clear_color(r, g, b, a);
+    }
+
+
+    pub fn clear_color(&self) -> [f32; 4] {
+        self.renderer.clear_color()
+    }
+
+
+    pub fn clear(&mut self) {
+        self.ensure_current();
+
+        self.renderer.clear();
+    }
+
+
+    pub fn framebuffer_size(&self) -> (i32, i32) {
+        self.window.get_framebuffer_size()
+    }
+
+
+    pub fn aspect_ratio(&self) -> f32 {
+        let (width, height) = self.framebuffer_size();
+
+        if width <= 0 || height <= 0 {
+            return 1.0;
+        }
+
+        width as f32 / height as f32
+    }
+
+
+    pub fn set_viewport(&mut self, x: i32, y: i32, width: i32, height: i32) {
+        self.ensure_current();
+
+        self.renderer.set_viewport(x, y, width, height);
+    }
+
+
+    pub fn create_shader(&mut self, vertex_source: &str, fragment_source: &str) -> EngineResult<ShaderId> {
+        self.ensure_current();
+
+        self.renderer.create_shader(vertex_source, fragment_source)
+    }
+
+
+    pub fn create_shader_from_files(&mut self, vertex_path: impl AsRef<Path>, fragment_path: impl AsRef<Path>) -> EngineResult<ShaderId> {
+        self.ensure_current();
+
+        self.renderer.create_shader_from_files(vertex_path.as_ref(), fragment_path.as_ref())
+    }
+
+
+    pub fn bind_shader(&mut self, id: ShaderId) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.bind_shader(id)
+    }
+
+
+    pub fn unbind_shader(&mut self) {
+        self.ensure_current();
+
+        self.renderer.unbind_shader();
+    }
+
+
+    pub fn delete_shader(&mut self, id: ShaderId) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.delete_shader(id)
+    }
+
+
+    pub fn create_vertex_buffer(&mut self, data: &[f32], usage: BufferUsage) -> EngineResult<VertexBufferId> {
+        self.ensure_current();
+
+        self.renderer.create_vertex_buffer(data, usage)
+    }
+
+
+    pub fn delete_vertex_buffer(&mut self, id: VertexBufferId) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.delete_vertex_buffer(id)
+    }
+
+
+    pub fn create_vertex_array(&mut self, buffer: VertexBufferId, layout: &VertexLayout) -> EngineResult<VertexArrayId> {
+        self.ensure_current();
+
+        self.renderer.create_vertex_array(buffer, layout)
+    }
+
+
+    pub fn delete_vertex_array(&mut self, id: VertexArrayId) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.delete_vertex_array(id)
+    }
+
+
+    pub fn draw_triangles(&mut self, array: VertexArrayId, shader: ShaderId) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.draw_triangles(array, shader)
+    }
+}

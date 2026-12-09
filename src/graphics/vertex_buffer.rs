@@ -1,12 +1,12 @@
 use glow::HasContext;
 
-use crate::{error::{EngineError, EngineResult}, window::WindowId};
+use crate::{error::{EngineError, EngineResult}, graphics::resource::ResourceId};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub struct VertexBufferId {
-    pub(crate) owner: WindowId,
-    pub(crate) index: u64
-}
+
+pub enum VertexBufferResource {}
+
+
+pub type VertexBufferId = ResourceId<VertexBufferResource>;
 
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,13 +36,9 @@ pub(crate) struct VertexBuffer {
 
 impl VertexBuffer {
     pub(crate) fn new(gl: &glow::Context, data: &[f32], usage: BufferUsage) -> EngineResult<Self> {
-        if data.is_empty() {
-            return Err(EngineError::InvalidVertexBuffer);
-        }
-
         let size = std::mem::size_of_val(data);
 
-        if size > i32::MAX as usize {
+        if size == 0 || size > i32::MAX as usize {
             return Err(EngineError::InvalidVertexBuffer);
         }
 
@@ -52,7 +48,16 @@ impl VertexBuffer {
 
             gl.bind_buffer(glow::ARRAY_BUFFER, Some(buffer));
             gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, usage.to_gl());
+
+            let error = gl.get_error();
+
             gl.bind_buffer(glow::ARRAY_BUFFER, None);
+
+            if error != glow::NO_ERROR {
+                gl.delete_buffer(buffer);
+
+                return Err(EngineError::OpenGlError(error));
+            }
 
             Ok(Self { buffer, size })
         }

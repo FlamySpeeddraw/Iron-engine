@@ -13,7 +13,9 @@ pub enum EngineError {
     InvalidVertexBuffer,
     InvalidVertexLayout,
     InvalidGraphicsResource,
-    ShaderFileRead { path: PathBuf, source: std::io::Error }
+    ShaderFileRead { path: PathBuf, source: std::io::Error },
+    ResourceInUse,
+    OpenGlError(u32)
 }
 
 impl fmt::Display for EngineError {
@@ -65,6 +67,14 @@ impl fmt::Display for EngineError {
 
             Self::ShaderFileRead { path, source } => {
                 write!(f, "Unable to read shader file '{}': {}", path.display(), source)
+            }
+
+            Self::ResourceInUse => {
+                write!(f, "Graphics resource is still in use")
+            }
+
+            Self::OpenGlError(code) => {
+                write!(f, "OpenGL error: 0x{:04X}", code)
             }
         }
     }

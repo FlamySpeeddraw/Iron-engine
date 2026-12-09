@@ -1,10 +1,14 @@
-use iron::{engine::Engine, error::{EngineError, EngineResult}, graphics::{shader::{ShaderId}, vertex_array::{VertexArrayId, VertexAttribute, VertexLayout}, vertex_buffer::BufferUsage}, window::{Window, WindowConfig}, window_handler::WindowHandler};
+use iron::{BufferUsage, Engine, EngineError, EngineResult, ShaderId, VertexArrayId, VertexAttribute, VertexLayout, Window, WindowConfig, WindowHandler};
 
-const VERTICES: [f32; 9] = [
-     0.0,  0.5, 0.0,
-    -0.5, -0.5, 0.0,
-     0.5, -0.5, 0.0,
+const VERTICES: [f32; 18] = [
+     0.0,  0.5, 0.0,     1.0, 0.0, 0.0,
+    -0.5, -0.5, 0.0,     0.0, 1.0, 0.0,
+     0.5, -0.5, 0.0,     0.0, 0.0, 1.0,
 ];
+
+const VERTEX_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/shaders/triangle.vert.glsl");
+const FRAGMENT_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/shaders/triangle.frag.glsl");
+
 
 #[derive(Default)]
 struct TriangleWindow {
@@ -14,10 +18,14 @@ struct TriangleWindow {
 
 impl WindowHandler for TriangleWindow {
     fn on_init(&mut self, window: &mut Window) -> EngineResult<()> {
-        let shader = window.create_shader(include_str!("../assets/shaders/triangle.vert.glsl"), include_str!("../assets/shaders/triangle.frag.glsl"))?;
-        let buffer = window.create_vertex_buffer(&VERTICES, BufferUsage::Static)?;
-        let layout = VertexLayout::new(12, vec![VertexAttribute { location: 0, components: 3, offset: 0 }]);
-        let array = window.create_vertex_array(buffer, &layout)?;
+        let mut ctx = window.render_context();
+        let shader = ctx.create_shader_from_files(VERTEX_PATH, FRAGMENT_PATH)?;
+        let buffer = ctx.create_vertex_buffer(&VERTICES, BufferUsage::Static)?;
+        let layout = VertexLayout::new(24, vec![
+            VertexAttribute { location: 0, components: 3, offset: 0 },
+            VertexAttribute { location: 1, components: 3, offset: 12 }
+        ]);
+        let array = ctx.create_vertex_array(buffer, &layout)?;
 
         self.shader = Some(shader);
         self.array = Some(array);
@@ -29,14 +37,15 @@ impl WindowHandler for TriangleWindow {
     fn on_render(&mut self, window: &mut Window, _delta_time: f32) -> EngineResult<()> {
         let shader = self.shader.ok_or(EngineError::InvalidGraphicsResource)?;
         let array = self.array.ok_or(EngineError::InvalidGraphicsResource)?;
+        let mut ctx = window.render_context();
 
-        window.draw_triangles(array, shader)?;
+        ctx.draw_triangles(array, shader)?;
 
         Ok(())
     }
 
-    fn on_destroy(&mut self, _window: &mut Window) {
-        println!("Destroyed");
+    fn on_destroy(&mut self, window: &mut Window) {
+        println!("Window {} destroyed", window.id());
     }
 }
 
