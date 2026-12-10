@@ -10,11 +10,12 @@ pub(crate) struct Renderer {
     gl: glow::Context,
     debug: DebugOutput,
     clear_color: [f32; 4],
+    render_state: RenderState,
+    active_shader: Option<ShaderId>,
     shaders: ResourceStorage<Shader, ShaderResource>,
     vertex_buffers: ResourceStorage<VertexBuffer, VertexBufferResource>,
     vertex_arrays: ResourceStorage<VertexArray, VertexArrayResource>,
-    meshes: ResourceStorage<Mesh, MeshResource>,
-    render_state: RenderState
+    meshes: ResourceStorage<Mesh, MeshResource>
 }
 
 
@@ -26,7 +27,7 @@ impl Renderer {
 
         render_state.apply(&gl, None);
         
-        Self { gl, debug, clear_color, shaders: ResourceStorage::new(owner), vertex_buffers: ResourceStorage::new(owner), vertex_arrays: ResourceStorage::new(owner), meshes: ResourceStorage::new(owner), render_state }
+        Self { gl, debug, clear_color, shaders: ResourceStorage::new(owner), vertex_buffers: ResourceStorage::new(owner), vertex_arrays: ResourceStorage::new(owner), meshes: ResourceStorage::new(owner), render_state, active_shader: None }
     }
 
 
@@ -144,26 +145,40 @@ impl Renderer {
     }
 
 
-    pub(crate) fn bind_shader(&self, id: ShaderId) -> EngineResult<()> {
+    pub(crate) fn bind_shader(&mut self, id: ShaderId) -> EngineResult<()> {
         let shader = self.shaders.get(id).ok_or(EngineError::InvalidGraphicsResource)?;
 
+        if self.active_shader == Some(id) {
+            return Ok(());
+        }
+
         shader.bind(&self.gl);
+
+        self.active_shader = Some(id);
 
         Ok(())
     }
 
 
-    pub(crate) fn unbind_shader(&self) {
+    pub(crate) fn unbind_shader(&mut self) {
+        if self.active_shader.is_none() {
+            return;
+        }
+
         unsafe {
             self.gl.use_program(None);
         }
+
+        self.active_shader = None;
     }
 
 
     pub(crate) fn delete_shader(&mut self, id: ShaderId) -> EngineResult<()> {
         let shader = self.shaders.remove(id).ok_or(EngineError::InvalidGraphicsResource)?;
 
-        self.unbind_shader();
+        if self.active_shader == Some(id) {
+            self.unbind_shader();
+        }
 
         shader.destroy(&self.gl);
 
@@ -241,11 +256,11 @@ impl Renderer {
     }
 
 
-    pub(crate) fn draw_triangles(&self, array_id: VertexArrayId, shader_id: ShaderId) -> EngineResult<()> {
-        let array = self.vertex_arrays.get(array_id).ok_or(EngineError::InvalidGraphicsResource)?;
-        let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+    pub(crate) fn draw_triangles(&mut self, array_id: VertexArrayId, shader_id: ShaderId) -> EngineResult<()> {
+        self.bind_shader(shader_id)?;
 
-        shader.bind(&self.gl);
+        let array = self.vertex_arrays.get(array_id).ok_or(EngineError::InvalidGraphicsResource)?;
+
         array.bind(&self.gl);
 
         unsafe {
@@ -257,12 +272,12 @@ impl Renderer {
     }
 
 
-    pub(crate) fn draw_mesh(&self, mesh_id: MeshId, shader_id: ShaderId) -> EngineResult<()> {
+    pub(crate) fn draw_mesh(&mut self, mesh_id: MeshId, shader_id: ShaderId) -> EngineResult<()> {
+        self.bind_shader(shader_id)?;
+
         let mesh = self.meshes.get(mesh_id).ok_or(EngineError::InvalidGraphicsResource)?;
-        let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
         let array = self.vertex_arrays.get(mesh.vertex_array()).ok_or(EngineError::InvalidGraphicsResource)?;
 
-        shader.bind(&self.gl);
         array.bind(&self.gl);
 
         unsafe {
@@ -314,6 +329,8 @@ impl Renderer {
 
 
     pub(crate) fn set_uniform(&mut self, shader_id: ShaderId, name: &str, value: UniformValue) -> EngineResult<()> {
+        self.bind_shader(shader_id)?;
+
         let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
 
         shader.set_uniform(&self.gl, name, value)

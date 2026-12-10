@@ -154,7 +154,6 @@ impl Shader {
             EngineError::UniformNotFound { name: name.to_owned() }
         })?;
 
-        self.bind(gl);
         value.upload(gl, &location);
 
         Ok(())
