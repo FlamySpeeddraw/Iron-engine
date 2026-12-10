@@ -31,4 +31,11 @@ pub use graphics::{
     VertexLayout,
     BufferUsage,
     MeshId,
+
+    RenderState,
+    PolygonMode,
+    CullMode,
+    FrontFace,
+    DepthFunction,
+    BlendMode,
 };

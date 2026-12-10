@@ -3,7 +3,7 @@ use std::path::Path;
 
 use glfw::{Context, PWindow};
 
-use crate::{error::EngineResult, graphics::mesh::MeshId};
+use crate::{error::EngineResult, graphics::{mesh::MeshId, render_state::RenderState}};
 
 use super::{renderer::Renderer,shader::ShaderId,vertex_buffer::{VertexBufferId, BufferUsage},vertex_array::{VertexArrayId, VertexLayout}};
 
@@ -164,5 +164,24 @@ impl<'a> RenderContext<'a> {
         self.ensure_current();
 
         self.renderer.delete_mesh(id)
+    }
+
+
+    pub fn render_state(&self) -> RenderState {
+        self.renderer.render_state()
+    }
+
+
+    pub fn set_render_state(&mut self, state: RenderState) {
+        self.ensure_current();
+
+        self.renderer.set_render_state(state);
+    }
+
+    
+    pub fn reset_render_state(&mut self) {
+        self.ensure_current();
+
+        self.renderer.reset_render_state();
     }
 }

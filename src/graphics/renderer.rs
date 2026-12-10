@@ -2,7 +2,7 @@ use std::path::Path;
 
 use glow::HasContext;
 
-use crate::{error::{EngineError, EngineResult}, graphics::{debug::DebugOutput, index_buffer::{IndexBuffer}, mesh::{Mesh, MeshId, MeshResource}, resource::{RendererId, ResourceStorage}, shader::ShaderResource, vertex_array::{VertexArray, VertexArrayId, VertexArrayResource, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId, VertexBufferResource}}};
+use crate::{error::{EngineError, EngineResult}, graphics::{debug::DebugOutput, index_buffer::IndexBuffer, mesh::{Mesh, MeshId, MeshResource}, render_state::{RenderState}, resource::{RendererId, ResourceStorage}, shader::ShaderResource, vertex_array::{VertexArray, VertexArrayId, VertexArrayResource, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId, VertexBufferResource}}};
 
 use super::shader::{Shader, ShaderId};
 
@@ -13,7 +13,8 @@ pub(crate) struct Renderer {
     shaders: ResourceStorage<Shader, ShaderResource>,
     vertex_buffers: ResourceStorage<VertexBuffer, VertexBufferResource>,
     vertex_arrays: ResourceStorage<VertexArray, VertexArrayResource>,
-    meshes: ResourceStorage<Mesh, MeshResource>
+    meshes: ResourceStorage<Mesh, MeshResource>,
+    render_state: RenderState
 }
 
 
@@ -21,12 +22,11 @@ impl Renderer {
     pub(crate) fn new(mut gl: glow::Context, clear_color: [f32; 4], debug_enabled: bool) -> Self {
         let owner = RendererId::new();
         let debug = DebugOutput::new(&mut gl, debug_enabled);
+        let render_state = RenderState::default();
 
-        unsafe {
-            gl.enable(glow::DEPTH_TEST);
-        }
+        render_state.apply(&gl, None);
         
-        Self { gl, debug, clear_color, shaders: ResourceStorage::new(owner), vertex_buffers: ResourceStorage::new(owner), vertex_arrays: ResourceStorage::new(owner), meshes: ResourceStorage::new(owner) }
+        Self { gl, debug, clear_color, shaders: ResourceStorage::new(owner), vertex_buffers: ResourceStorage::new(owner), vertex_arrays: ResourceStorage::new(owner), meshes: ResourceStorage::new(owner), render_state }
     }
 
 
@@ -105,8 +105,16 @@ impl Renderer {
         let [r, g, b, a] = self.clear_color;
 
         unsafe {
+            if !self.render_state.depth_write {
+                self.gl.depth_mask(true);
+            }
+
             self.gl.clear_color(r, g, b, a);
             self.gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
+
+            if !self.render_state.depth_write {
+                self.gl.depth_mask(false);
+            }
         }
     }
 
@@ -275,5 +283,25 @@ impl Renderer {
         self.delete_vertex_buffer(vertex_buffer)?;
 
         Ok(())
+    }
+
+
+    pub(crate) fn render_state(&self) -> RenderState {
+        self.render_state
+    }
+
+
+    pub(crate) fn set_render_state(&mut self, state: RenderState) {
+        if self.render_state == state {
+            return;
+        }
+
+        state.apply(&self.gl, Some(&self.render_state));
+        self.render_state = state;
+    }
+
+
+    pub(crate) fn reset_render_state(&mut self) {
+        self.set_render_state(RenderState::default());
     }
 }

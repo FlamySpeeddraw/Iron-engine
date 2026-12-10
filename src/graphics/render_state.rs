@@ -1,0 +1,199 @@
+use glow::{CCW, HasContext};
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PolygonMode {
+    Fill,
+    Line,
+    Point
+}
+
+
+impl PolygonMode {
+    fn to_gl(self) -> u32 {
+        match self {
+            Self::Fill => glow::FILL,
+            Self::Line => glow::LINE,
+            Self::Point => glow::POINT
+        }
+    }
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CullMode {
+    None,
+    Front,
+    Back,
+    FrontAndBack
+}
+
+
+impl CullMode {
+    fn to_gl(self) -> Option<u32> {
+        match self {
+            Self::None => None,
+            Self::Front => Some(glow::FRONT),
+            Self::Back => Some(glow::BACK),
+            Self::FrontAndBack => Some(glow::FRONT_AND_BACK)
+        }
+    }
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrontFace {
+    Clockwise,
+    CounterClockWise
+}
+
+
+impl FrontFace {
+    fn to_gl(self) -> u32 {
+        match self {
+            Self::Clockwise => glow::CW,
+            Self::CounterClockWise => CCW
+        }
+    }
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DepthFunction {
+    Never,
+    Less,
+    Equal,
+    LessOrEqual,
+    Greater,
+    NotEqual,
+    GreaterOrEqual,
+    Always
+}
+
+
+impl DepthFunction {
+    fn to_gl(self) -> u32 {
+        match self {
+            Self::Never => glow::NEVER,
+            Self::Less => glow::LESS,
+            Self::Equal => glow::EQUAL,
+            Self::LessOrEqual => glow::LEQUAL,
+            Self::Greater => glow::GREATER,
+            Self::NotEqual => glow::NOTEQUAL,
+            Self::GreaterOrEqual => glow::GEQUAL,
+            Self::Always => glow::ALWAYS
+        }
+    }
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BlendMode {
+    Disabled,
+    Alpha,
+    Additive,
+    Multiply
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RenderState {
+    pub polygon_mode: PolygonMode,
+    pub cull_mode: CullMode,
+    pub front_face: FrontFace,
+    pub depth_test: bool,
+    pub depth_write: bool,
+    pub depth_function: DepthFunction,
+    pub blend_mode: BlendMode
+}
+
+
+impl Default for RenderState {
+    fn default() -> Self {
+        Self {
+            polygon_mode: PolygonMode::Fill,
+            cull_mode: CullMode::None,
+            front_face: FrontFace::CounterClockWise,
+            depth_test: true,
+            depth_write: true,
+            depth_function: DepthFunction::Less,
+            blend_mode: BlendMode::Disabled 
+        }
+    }
+}
+
+
+impl RenderState {
+    pub(crate) fn apply(&self, gl: &glow::Context, previous: Option<&Self>) {
+        unsafe {
+            if previous.map(|s| s.polygon_mode) != Some(self.polygon_mode) {
+                gl.polygon_mode(glow::FRONT_AND_BACK, self.polygon_mode.to_gl());
+            }
+
+            if previous.map(|s| s.cull_mode) != Some(self.cull_mode) {
+                match self.cull_mode.to_gl() {
+                    Some(mode) => {
+                        gl.enable(glow::CULL_FACE);
+                        gl.cull_face(mode);
+                    }
+
+                    None => gl.disable(glow::CULL_FACE)
+                }
+            }
+
+            if previous.map(|s| s.front_face) != Some(self.front_face) {
+                gl.front_face(self.front_face.to_gl());
+            }
+
+            if previous.map(|s| s.depth_test) != Some(self.depth_test) {
+                if self.depth_test {
+                    gl.enable(glow::DEPTH_TEST);
+                } else {
+                    gl.disable(glow::DEPTH_TEST);
+                }
+            }
+
+            if previous.map(|s| s.depth_write) != Some(self.depth_write) {
+                gl.depth_mask(self.depth_write);
+            }
+
+            if previous.map(|s| s.depth_function) != Some(self.depth_function) {
+                gl.depth_func(self.depth_function.to_gl());
+            }
+
+            if previous.map(|s| s.blend_mode) != Some(self.blend_mode) {
+                self.apply_blending(gl);
+            }
+        }
+    }
+
+
+    fn apply_blending(&self, gl: &glow::Context) {
+        unsafe {
+            if self.blend_mode == BlendMode::Disabled {
+                gl.disable(glow::BLEND);
+
+                return;
+            }
+
+            gl.enable(glow::BLEND);
+            gl.blend_equation(glow::FUNC_ADD);
+
+            match self.blend_mode {
+                BlendMode::Disabled => {},
+
+                BlendMode::Alpha => {
+                    gl.blend_func_separate(glow::SRC_ALPHA, glow::ONE_MINUS_SRC_ALPHA, glow::ONE, glow::ONE_MINUS_SRC_ALPHA);
+                },
+
+                BlendMode::Additive => {
+                    gl.blend_func_separate(glow::SRC_ALPHA, glow::ONE, glow::ZERO, glow::ONE);
+                },
+
+                BlendMode::Multiply => {                    
+                    gl.blend_func_separate(glow::DST_COLOR, glow::ZERO, glow::ZERO, glow::ONE);
+                }
+            }
+        }
+    }
+}

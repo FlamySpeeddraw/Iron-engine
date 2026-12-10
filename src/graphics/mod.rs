@@ -7,6 +7,7 @@ mod vertex_array;
 mod render_context;
 mod index_buffer;
 mod mesh;
+mod render_state;
 
 pub(crate) use renderer::Renderer;
 
@@ -35,4 +36,13 @@ pub use vertex_array::{
 pub use mesh::{
     MeshId,
     MeshResource,
+};
+
+pub use render_state::{
+    RenderState,
+    PolygonMode,
+    CullMode,
+    FrontFace,
+    DepthFunction,
+    BlendMode,
 };
