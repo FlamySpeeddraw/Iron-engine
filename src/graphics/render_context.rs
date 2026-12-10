@@ -3,7 +3,7 @@ use std::path::Path;
 
 use glfw::{Context, PWindow};
 
-use crate::{error::EngineResult, graphics::{mesh::MeshId, render_state::RenderState, uniform::UniformValue}};
+use crate::{error::EngineResult, graphics::{mesh::MeshId, render_state::RenderState, shader_reflection::UniformInfo, uniform::UniformValue}};
 
 use super::{renderer::Renderer,shader::ShaderId,vertex_buffer::{VertexBufferId, BufferUsage},vertex_array::{VertexArrayId, VertexLayout}};
 
@@ -239,11 +239,22 @@ impl<'a> RenderContext<'a> {
         self.set_uniform(shader, name, UniformValue::Mat2(value))
     }
 
+
     pub fn set_uniform_mat3(&mut self, shader: ShaderId, name: &str, value: [f32; 9]) -> EngineResult<()> {
         self.set_uniform(shader, name, UniformValue::Mat3(value))
     }
 
+
     pub fn set_uniform_mat4(&mut self, shader: ShaderId, name: &str, value: [f32; 16]) -> EngineResult<()> {
         self.set_uniform(shader, name, UniformValue::Mat4(value))
+    }
+
+
+    pub fn shader_uniforms(&self, shader: ShaderId) -> EngineResult<Vec<UniformInfo>> {
+        self.renderer.shader_uniforms(shader)
+    }
+
+    pub fn shader_uniform_info(&self, shader: ShaderId, name: &str) -> EngineResult<Option<UniformInfo>> {
+        self.renderer.shader_uniform_info(shader, name)
     }
 }

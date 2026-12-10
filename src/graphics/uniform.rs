@@ -1,5 +1,7 @@
 use glow::HasContext;
 
+use crate::graphics::shader_reflection::UniformType;
+
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum UniformValue {
@@ -62,6 +64,25 @@ impl UniformValue {
                     gl.uniform_matrix_4_f32_slice(location, false, value);
                 },
             }
+        }
+    }
+
+
+    pub fn uniform_type(&self) -> UniformType {
+        match self {
+            Self::Bool(_) => UniformType::Bool,
+
+            Self::Int(_) => UniformType::Int,
+            Self::UInt(_) => UniformType::UInt,
+            Self::Float(_) => UniformType::Float,
+
+            Self::Vec2(_) => UniformType::Vec2,
+            Self::Vec3(_) => UniformType::Vec3,
+            Self::Vec4(_) => UniformType::Vec4,
+
+            Self::Mat2(_) => UniformType::Mat2,
+            Self::Mat3(_) => UniformType::Mat3,
+            Self::Mat4(_) => UniformType::Mat4
         }
     }
 }

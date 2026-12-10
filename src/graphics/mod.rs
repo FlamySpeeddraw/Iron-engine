@@ -9,6 +9,7 @@ mod index_buffer;
 mod mesh;
 mod render_state;
 mod uniform;
+mod shader_reflection;
 
 pub(crate) use renderer::Renderer;
 
@@ -49,3 +50,8 @@ pub use render_state::{
 };
 
 pub use uniform::UniformValue;
+
+pub use shader_reflection::{
+    UniformType,
+    UniformInfo,
+};

@@ -1,5 +1,7 @@
 use std::{fmt, path::PathBuf};
 
+use crate::UniformType;
+
 #[derive(Debug)]
 pub enum EngineError {
     GlfwInit(glfw::InitError),
@@ -20,7 +22,9 @@ pub enum EngineError {
     InvalidIndexCount,
     IndexOutOfBounds { index: u32, vertex_count: usize },
     UniformNotFound { name: String },
-    InvalidUniformName
+    InvalidUniformName,
+    UniformTypeMismatch { name: String, expected: UniformType, received: UniformType         },
+    UniformNotWritable { name: String }
 }
 
 impl fmt::Display for EngineError {
@@ -100,6 +104,14 @@ impl fmt::Display for EngineError {
 
             Self::InvalidUniformName => {
                 write!(f, "Invalid uniform name")
+            }
+
+            Self::UniformTypeMismatch { name, expected, received } => {
+                write!(f, "Uniform type mismatch for '{}': expected {:?}, received {:?}", name, expected, received)
+            }
+
+            Self::UniformNotWritable { name } => {
+                write!(f, "Uniform '{}' has no writable location", name)
             }
         }
     }

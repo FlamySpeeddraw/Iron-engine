@@ -2,6 +2,7 @@ use glow::HasContext;
 
 use crate::error::{EngineError, EngineResult};
 use crate::graphics::resource::ResourceId;
+use crate::graphics::shader_reflection::{ShaderReflection, UniformInfo};
 use crate::graphics::uniform::UniformValue;
 
 use std::collections::HashMap;
@@ -17,6 +18,7 @@ pub type ShaderId = ResourceId<ShaderResource>;
 
 pub(crate) struct Shader {
     program: glow::NativeProgram,
+    reflection: ShaderReflection,
     uniform_locations: HashMap<String, Option<glow::NativeUniformLocation>>
 }
 
@@ -66,7 +68,9 @@ impl Shader {
                 return Err(EngineError::ShaderLinking(log));
             }
 
-            Ok(Self { program, uniform_locations: HashMap::new() })
+            let reflection = ShaderReflection::new(gl, program);
+
+            Ok(Self { program, uniform_locations: HashMap::new(), reflection })
         }
     }
 
@@ -151,10 +155,38 @@ impl Shader {
 
     pub(crate) fn set_uniform(&mut self, gl: &glow::Context, name: &str, value: UniformValue) -> EngineResult<()> {
         let location = self.uniform_location(gl, name)?.ok_or_else(|| {
-            EngineError::UniformNotFound { name: name.to_owned() }
+            EngineError::UniformNotWritable { name: name.to_owned() }
         })?;
 
         value.upload(gl, &location);
+
+        Ok(())
+    }
+
+
+    pub(crate) fn uniforms(&self) -> &[UniformInfo] {
+        self.reflection.uniforms()
+    }
+
+
+    pub(crate) fn uniform_info(&self, name: &str) -> EngineResult<Option<&UniformInfo>> {
+        Self::validate_uniform_name(name)?;
+
+        Ok(self.reflection.uniform(name))
+    }
+
+
+    pub(crate) fn validate_uniform(&self, name: &str, value: &UniformValue) -> EngineResult<()> {
+        let info = self.uniform_info(name)?.ok_or_else(|| {
+            EngineError::UniformNotFound { name: name.to_owned() }
+        })?;
+
+        let expected = info.uniform_type;
+        let received = value.uniform_type();
+
+        if !expected.accepts(received) {
+            return Err(EngineError::UniformTypeMismatch { name: name.to_owned(), expected, received });
+        }
 
         Ok(())
     }

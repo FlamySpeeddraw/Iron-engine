@@ -40,4 +40,7 @@ pub use graphics::{
     BlendMode,
 
     UniformValue,
+
+    UniformType,
+    UniformInfo
 };

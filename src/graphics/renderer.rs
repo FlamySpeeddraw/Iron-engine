@@ -2,7 +2,7 @@ use std::path::Path;
 
 use glow::HasContext;
 
-use crate::{error::{EngineError, EngineResult}, graphics::{debug::DebugOutput, index_buffer::IndexBuffer, mesh::{Mesh, MeshId, MeshResource}, render_state::RenderState, resource::{RendererId, ResourceStorage}, shader::{ShaderResource}, uniform::UniformValue, vertex_array::{VertexArray, VertexArrayId, VertexArrayResource, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId, VertexBufferResource}}};
+use crate::{error::{EngineError, EngineResult}, graphics::{debug::DebugOutput, index_buffer::IndexBuffer, mesh::{Mesh, MeshId, MeshResource}, render_state::RenderState, resource::{RendererId, ResourceStorage}, shader::{ShaderResource}, shader_reflection::UniformInfo, uniform::UniformValue, vertex_array::{VertexArray, VertexArrayId, VertexArrayResource, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId, VertexBufferResource}}};
 
 use super::shader::{Shader, ShaderId};
 
@@ -329,10 +329,30 @@ impl Renderer {
 
 
     pub(crate) fn set_uniform(&mut self, shader_id: ShaderId, name: &str, value: UniformValue) -> EngineResult<()> {
+        {
+            let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+            shader.validate_uniform(name, &value)?;
+        }
+
         self.bind_shader(shader_id)?;
 
         let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
 
         shader.set_uniform(&self.gl, name, value)
+    }
+
+
+    pub(crate) fn shader_uniforms(&self, shader_id: ShaderId) -> EngineResult<Vec<UniformInfo>> {
+        let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        Ok(shader.uniforms().to_vec())
+    }
+
+
+    pub(crate) fn shader_uniform_info(&self, shader_id: ShaderId, name: &str) -> EngineResult<Option<UniformInfo>> {
+        let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        Ok(shader.uniform_info(name)?.cloned())
     }
 }
