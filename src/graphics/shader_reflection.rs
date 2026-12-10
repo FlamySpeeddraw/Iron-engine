@@ -156,8 +156,8 @@ impl ShaderReflection {
 
 
     pub(crate) fn uniform(&self, name: &str) -> Option<&UniformInfo> {
-        if let Some(uniform) = self.uniforms.iter().find(|uniform| uniform.name == name) {
-            return Some(uniform);
+        if let Ok(index) = self.uniforms.binary_search_by(|uniform| uniform.name.as_str().cmp(name)) {
+            return Some(&self.uniforms[index]);
         }
 
         self.uniforms.iter().find(|uniform| {
@@ -287,5 +287,28 @@ mod tests {
 
         assert!(reflection.uniform("uTime").is_some());
         assert!(reflection.uniform("uUnknown").is_none());
+    }
+
+
+    #[test]
+    fn binary_search_uniform_lookup() {
+        let reflection = ShaderReflection { uniforms: vec![
+            UniformInfo { name: "uColor".into(), uniform_type: UniformType::Vec4, array_size: 1 },
+            UniformInfo { name: "uModel".into(), uniform_type: UniformType::Mat4, array_size: 1 },
+            UniformInfo { name: "uTime".into(), uniform_type: UniformType::Float, array_size: 1 }
+        ]};
+
+        assert_eq!(reflection.uniform("uColor").unwrap().uniform_type, UniformType::Vec4);
+        assert_eq!(reflection.uniform("uModel").unwrap().uniform_type, UniformType::Mat4);
+        assert_eq!(reflection.uniform("uTime").unwrap().uniform_type, UniformType::Float);
+        assert!(reflection.uniform("uUnknown").is_none());
+    }
+
+
+    #[test]
+    fn empty_reflection_lookup() {
+        let reflection = ShaderReflection { uniforms: Vec::new() };
+
+        assert!(reflection.uniform("uColor").is_none());
     }
 }

@@ -329,17 +329,17 @@ impl Renderer {
 
 
     pub(crate) fn set_uniform(&mut self, shader_id: ShaderId, name: &str, value: UniformValue) -> EngineResult<()> {
-        {
-            let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+        let location = {
+            let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
 
-            shader.validate_uniform(name, &value)?;
-        }
+            shader.prepare_uniform(&self.gl, name, &value)?
+        };
 
         self.bind_shader(shader_id)?;
 
-        let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+        value.upload(&self.gl, &location);
 
-        shader.set_uniform(&self.gl, name, value)
+        Ok(())
     }
 
 

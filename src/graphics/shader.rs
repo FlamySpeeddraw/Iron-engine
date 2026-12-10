@@ -1,5 +1,6 @@
 use glow::HasContext;
 
+use crate::UniformType;
 use crate::error::{EngineError, EngineResult};
 use crate::graphics::resource::ResourceId;
 use crate::graphics::shader_reflection::{ShaderReflection, UniformInfo};
@@ -16,10 +17,17 @@ pub enum ShaderResource {}
 pub type ShaderId = ResourceId<ShaderResource>;
 
 
+#[derive(Debug, Clone)]
+struct CachedUniform {
+    uniform_type: UniformType,
+    location: Option<glow::NativeUniformLocation>
+}
+
+
 pub(crate) struct Shader {
     program: glow::NativeProgram,
     reflection: ShaderReflection,
-    uniform_locations: HashMap<String, Option<glow::NativeUniformLocation>>
+    uniform_cache: HashMap<String, CachedUniform>
 }
 
 
@@ -70,7 +78,7 @@ impl Shader {
 
             let reflection = ShaderReflection::new(gl, program);
 
-            Ok(Self { program, uniform_locations: HashMap::new(), reflection })
+            Ok(Self { program, uniform_cache: HashMap::new(), reflection })
         }
     }
 
@@ -131,39 +139,6 @@ impl Shader {
     }
 
 
-    fn uniform_location(&mut self, gl: &glow::Context, name: &str) -> EngineResult<Option<glow::NativeUniformLocation>> {
-        Self::validate_uniform_name(name)?;
-
-        if let Some(location) = self.uniform_locations.get(name) {
-            return Ok(location.clone());
-        }
-
-        let location = unsafe {
-            gl.get_uniform_location(self.program, name)
-        };
-
-        self.uniform_locations.insert(name.to_owned(), location.clone());
-
-        Ok(location)
-    }
-
-
-    pub(crate) fn has_uniform(&mut self, gl: &glow::Context, name: &str) -> EngineResult<bool> {
-        Ok(self.uniform_location(gl, name)?.is_some())
-    }
-
-
-    pub(crate) fn set_uniform(&mut self, gl: &glow::Context, name: &str, value: UniformValue) -> EngineResult<()> {
-        let location = self.uniform_location(gl, name)?.ok_or_else(|| {
-            EngineError::UniformNotWritable { name: name.to_owned() }
-        })?;
-
-        value.upload(gl, &location);
-
-        Ok(())
-    }
-
-
     pub(crate) fn uniforms(&self) -> &[UniformInfo] {
         self.reflection.uniforms()
     }
@@ -176,20 +151,56 @@ impl Shader {
     }
 
 
-    pub(crate) fn validate_uniform(&self, name: &str, value: &UniformValue) -> EngineResult<()> {
-        let info = self.uniform_info(name)?.ok_or_else(|| {
-            EngineError::UniformNotFound { name: name.to_owned() }
-        })?;
+    fn cached_uniform(&mut self, gl: &glow::Context, name: &str) -> EngineResult<&CachedUniform> {
+        Self::validate_uniform_name(name)?;
 
-        let expected = info.uniform_type;
-        let received = value.uniform_type();
+        if !self.uniform_cache.contains_key(name) {
+            let info = self.reflection.uniform(name).ok_or_else(|| {
+                EngineError::UniformNotFound { name: name.to_owned() }
+            })?;
 
-        if !expected.accepts(received) {
-            return Err(EngineError::UniformTypeMismatch { name: name.to_owned(), expected, received });
+            let uniform_type = info.uniform_type;
+
+            let location = unsafe {
+                gl.get_uniform_location(self.program, name)
+            };
+
+            self.uniform_cache.insert(name.to_owned(), CachedUniform { uniform_type, location });
         }
 
-        Ok(())
+        Ok(self.uniform_cache.get(name).expect("Cached uniform is missing"))
     }
+
+
+    pub(crate) fn has_uniform(&mut self, gl: &glow::Context, name: &str) -> EngineResult<bool> {
+        match self.cached_uniform(gl, name) {
+            Ok(uniform) => {
+                Ok(uniform.location.is_some())
+            }
+
+            Err(EngineError::UniformNotFound { .. }) => {
+                Ok(false)
+            }
+
+            Err(error) => Err(error),
+        }
+    }
+
+
+    pub(crate) fn prepare_uniform(&mut self, gl: &glow::Context, name: &str, value: &UniformValue) -> EngineResult<glow::NativeUniformLocation> {
+    let uniform = self.cached_uniform(gl, name)?;
+
+    let expected = uniform.uniform_type;
+    let received = value.uniform_type();
+
+    if !expected.accepts(received) {
+        return Err(EngineError::UniformTypeMismatch { name: name.to_owned(), expected, received });
+    }
+
+    uniform.location.clone().ok_or_else(|| {
+        EngineError::UniformNotWritable { name: name.to_owned() }
+    })
+}
 }
 
 
