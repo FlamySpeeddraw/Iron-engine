@@ -44,7 +44,7 @@ impl CullMode {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FrontFace {
     Clockwise,
-    CounterClockWise
+    CounterClockwise
 }
 
 
@@ -52,7 +52,7 @@ impl FrontFace {
     fn to_gl(self) -> u32 {
         match self {
             Self::Clockwise => glow::CW,
-            Self::CounterClockWise => CCW
+            Self::CounterClockwise => CCW
         }
     }
 }
@@ -113,7 +113,7 @@ impl Default for RenderState {
         Self {
             polygon_mode: PolygonMode::Fill,
             cull_mode: CullMode::None,
-            front_face: FrontFace::CounterClockWise,
+            front_face: FrontFace::CounterClockwise,
             depth_test: true,
             depth_write: true,
             depth_function: DepthFunction::Less,
@@ -195,5 +195,62 @@ impl RenderState {
                 }
             }
         }
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+
+    #[test]
+    fn default_render_state() {
+        let state = RenderState::default();
+
+        assert!(state.depth_test);
+        assert!(state.depth_write);
+
+        assert_eq!(state.polygon_mode, PolygonMode::Fill);
+
+        assert_eq!(state.cull_mode, CullMode::None);
+
+        assert_eq!(state.front_face, FrontFace::CounterClockwise);
+
+        assert_eq!(state.depth_function, DepthFunction::Less);
+
+        assert_eq!(state.blend_mode, BlendMode::Disabled);
+    }
+
+
+    #[test]
+    fn identical_states_are_equal() {
+        assert_eq!(RenderState::default(), RenderState::default());
+    }
+
+
+    #[test]
+    fn modified_state_is_different() {
+        let first = RenderState::default();
+
+        let second = RenderState { polygon_mode: PolygonMode::Line, ..first };
+
+        assert_ne!(first, second);
+    }
+
+
+    #[test]
+    fn culling_disabled_has_no_gl_mode() {
+        assert_eq!(CullMode::None.to_gl(), None);
+    }
+
+
+    #[test]
+    fn polygon_mode_conversion() {
+        assert_eq!(PolygonMode::Fill.to_gl(), glow::FILL);
+
+        assert_eq!(PolygonMode::Line.to_gl(), glow::LINE);
+
+        assert_eq!(PolygonMode::Point.to_gl(), glow::POINT);
     }
 }
