@@ -18,7 +18,9 @@ pub enum EngineError {
     OpenGlError(u32),
     InvalidIndexBuffer,
     InvalidIndexCount,
-    IndexOutOfBounds { index: u32, vertex_count: usize }
+    IndexOutOfBounds { index: u32, vertex_count: usize },
+    UniformNotFound { name: String },
+    InvalidUniformName
 }
 
 impl fmt::Display for EngineError {
@@ -90,6 +92,14 @@ impl fmt::Display for EngineError {
 
             Self::IndexOutOfBounds { index, vertex_count } => {
                 write!(f, "Index {} is out of bounds for {} vertices", index, vertex_count)
+            }
+
+            Self::UniformNotFound { name } => {
+                write!(f, "Uniform '{}' was not found or is inactive", name)
+            }
+
+            Self::InvalidUniformName => {
+                write!(f, "Invalid uniform name")
             }
         }
     }

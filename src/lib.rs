@@ -38,4 +38,6 @@ pub use graphics::{
     FrontFace,
     DepthFunction,
     BlendMode,
+
+    UniformValue,
 };

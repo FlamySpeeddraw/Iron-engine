@@ -1,12 +1,23 @@
 #version 330 core
 
 layout (location = 0) in vec3 aPosition;
-layout (location = 1) in vec3 aColor;
 
-out vec3 vColor;
+uniform float uTime;
+uniform vec2 uOffset;
+uniform float uAspectRatio;
 
 void main()
 {
-    gl_Position = vec4(aPosition, 1.0);
-    vColor = aColor;
+    float angle = uTime;
+
+    float c = cos(angle);
+    float s = sin(angle);
+
+    mat2 rotation = mat2(c, s, -s, c);
+
+    vec2 pos = rotation * aPosition.xy;
+    pos += uOffset;
+    pos.x /= uAspectRatio;
+
+    gl_Position = vec4(pos, aPosition.z, 1.0);
 }

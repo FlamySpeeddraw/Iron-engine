@@ -2,7 +2,9 @@ use glow::HasContext;
 
 use crate::error::{EngineError, EngineResult};
 use crate::graphics::resource::ResourceId;
+use crate::graphics::uniform::UniformValue;
 
+use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
@@ -14,7 +16,8 @@ pub type ShaderId = ResourceId<ShaderResource>;
 
 
 pub(crate) struct Shader {
-    program: glow::NativeProgram
+    program: glow::NativeProgram,
+    uniform_locations: HashMap<String, Option<glow::NativeUniformLocation>>
 }
 
 
@@ -63,7 +66,7 @@ impl Shader {
                 return Err(EngineError::ShaderLinking(log));
             }
 
-            Ok(Self { program })
+            Ok(Self { program, uniform_locations: HashMap::new() })
         }
     }
 
@@ -112,5 +115,78 @@ impl Shader {
         unsafe {
             gl.delete_program(self.program);
         }
+    }
+
+
+    fn validate_uniform_name(name: &str) -> EngineResult<()> {
+        if name.is_empty() || name.contains('\0') {
+            return Err(EngineError::InvalidUniformName);
+        }
+
+        Ok(())
+    }
+
+
+    fn uniform_location(&mut self, gl: &glow::Context, name: &str) -> EngineResult<Option<glow::NativeUniformLocation>> {
+        Self::validate_uniform_name(name)?;
+
+        if let Some(location) = self.uniform_locations.get(name) {
+            return Ok(location.clone());
+        }
+
+        let location = unsafe {
+            gl.get_uniform_location(self.program, name)
+        };
+
+        self.uniform_locations.insert(name.to_owned(), location.clone());
+
+        Ok(location)
+    }
+
+
+    pub(crate) fn has_uniform(&mut self, gl: &glow::Context, name: &str) -> EngineResult<bool> {
+        Ok(self.uniform_location(gl, name)?.is_some())
+    }
+
+
+    pub(crate) fn set_uniform(&mut self, gl: &glow::Context, name: &str, value: UniformValue) -> EngineResult<()> {
+        let location = self.uniform_location(gl, name)?.ok_or_else(|| {
+            EngineError::UniformNotFound { name: name.to_owned() }
+        })?;
+
+        self.bind(gl);
+        value.upload(gl, &location);
+
+        Ok(())
+    }
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+
+    #[test]
+    fn valid_uniform_name() {
+        assert!(Shader::validate_uniform_name("uColor").is_ok());
+    }
+
+
+    #[test]
+    fn empty_uniform_name() {
+        assert!(matches!(Shader::validate_uniform_name(""), Err(EngineError::InvalidUniformName)));
+    }
+
+
+    #[test]
+    fn uniform_name_with_null_character() {
+        assert!(matches!(Shader::validate_uniform_name("uColor\0"), Err(EngineError::InvalidUniformName)));
+    }
+
+
+    #[test]
+    fn structured_uniform_name() {
+        assert!(Shader::validate_uniform_name("uLights[0].position").is_ok());
     }
 }

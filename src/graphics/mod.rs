@@ -8,6 +8,7 @@ mod render_context;
 mod index_buffer;
 mod mesh;
 mod render_state;
+mod uniform;
 
 pub(crate) use renderer::Renderer;
 
@@ -46,3 +47,5 @@ pub use render_state::{
     DepthFunction,
     BlendMode,
 };
+
+pub use uniform::UniformValue;

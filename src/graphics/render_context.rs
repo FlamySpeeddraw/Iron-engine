@@ -3,7 +3,7 @@ use std::path::Path;
 
 use glfw::{Context, PWindow};
 
-use crate::{error::EngineResult, graphics::{mesh::MeshId, render_state::RenderState}};
+use crate::{error::EngineResult, graphics::{mesh::MeshId, render_state::RenderState, uniform::UniformValue}};
 
 use super::{renderer::Renderer,shader::ShaderId,vertex_buffer::{VertexBufferId, BufferUsage},vertex_array::{VertexArrayId, VertexLayout}};
 
@@ -183,5 +183,67 @@ impl<'a> RenderContext<'a> {
         self.ensure_current();
 
         self.renderer.reset_render_state();
+    }
+
+
+    pub fn has_uniform(&mut self, shader: ShaderId, name: &str) -> EngineResult<bool> {
+        self.ensure_current();
+
+        self.renderer.has_uniform(shader, name)
+    }
+
+
+    pub fn set_uniform(&mut self, shader: ShaderId, name: &str, value: UniformValue) -> EngineResult<()> {
+        self.ensure_current();
+
+        self.renderer.set_uniform(shader, name, value)
+    }
+
+
+    pub fn set_uniform_bool(&mut self, shader: ShaderId, name: &str, value: bool) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Bool(value))
+    }
+
+
+    pub fn set_uniform_int(&mut self, shader: ShaderId, name: &str, value: i32) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Int(value))
+    }
+
+
+    pub fn set_uniform_uint(&mut self, shader: ShaderId, name: &str, value: u32) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::UInt(value))
+    }
+
+
+    pub fn set_uniform_float(&mut self, shader: ShaderId, name: &str, value: f32) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Float(value))
+    }
+
+
+    pub fn set_uniform_vec2(&mut self, shader: ShaderId, name: &str, value: [f32; 2]) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Vec2(value))
+    }
+
+
+    pub fn set_uniform_vec3(&mut self, shader: ShaderId, name: &str, value: [f32; 3]) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Vec3(value))
+    }
+
+
+    pub fn set_uniform_vec4(&mut self, shader: ShaderId, name: &str, value: [f32; 4]) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Vec4(value))
+    }
+
+
+    pub fn set_uniform_mat2(&mut self, shader: ShaderId, name: &str, value: [f32; 4]) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Mat2(value))
+    }
+
+    pub fn set_uniform_mat3(&mut self, shader: ShaderId, name: &str, value: [f32; 9]) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Mat3(value))
+    }
+
+    pub fn set_uniform_mat4(&mut self, shader: ShaderId, name: &str, value: [f32; 16]) -> EngineResult<()> {
+        self.set_uniform(shader, name, UniformValue::Mat4(value))
     }
 }

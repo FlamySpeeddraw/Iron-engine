@@ -1,10 +1,10 @@
-use iron::{CullMode, Engine, EngineError, EngineResult, MeshId, PolygonMode, RenderState, ShaderId, VertexAttribute, VertexLayout, Window, WindowConfig, WindowHandler};
+use iron::{CullMode, Engine, EngineError, EngineResult, MeshId, RenderState, ShaderId, VertexAttribute, VertexLayout, Window, WindowConfig, WindowHandler};
 
-const VERTICES: [f32; 24] = [
-    -0.5,  0.5, 0.0,     1.0, 0.0, 0.0,
-     0.5,  0.5, 0.0,     0.0, 1.0, 0.0,
-     0.5, -0.5, 0.0,     0.0, 0.0, 1.0,
-    -0.5, -0.5, 0.0,     1.0, 1.0, 0.0,
+const VERTICES: [f32; 12] = [
+    -0.35,  0.35, 0.0,
+     0.35,  0.35, 0.0,
+     0.35, -0.35, 0.0,
+    -0.35, -0.35, 0.0
 ];
 
 const INDICES: [u32; 6] = [
@@ -27,9 +27,8 @@ impl WindowHandler for QuadWindow {
     fn on_init(&mut self, window: &mut Window) -> EngineResult<()> {
         let mut ctx = window.render_context();
         let shader = ctx.create_shader_from_files(VERTEX_PATH, FRAGMENT_PATH)?;
-        let layout = VertexLayout::new(24, vec![
-            VertexAttribute { location: 0, components: 3, offset: 0 },
-            VertexAttribute { location: 1, components: 3, offset: 12 }
+        let layout = VertexLayout::new(12, vec![
+            VertexAttribute { location: 0, components: 3, offset: 0 }
         ]);
         let mesh = ctx.create_mesh(&VERTICES, &INDICES, &layout)?;
 
@@ -43,24 +42,31 @@ impl WindowHandler for QuadWindow {
 
 
     fn on_render(&mut self, window: &mut Window, delta_time: f32) -> EngineResult<()> {
-        self.elapsed_time = (self.elapsed_time + delta_time) % 6.0;
+        self.elapsed_time += delta_time;
+        let time = self.elapsed_time;
 
         let shader = self.shader.ok_or(EngineError::InvalidGraphicsResource)?;
         let mesh = self.mesh.ok_or(EngineError::InvalidGraphicsResource)?;
-        let polygon_mode = match (self.elapsed_time / 2.0) as u32 {
-            0 => PolygonMode::Fill,
-            1 => PolygonMode::Line,
-            _ => PolygonMode::Point            
-        };
+
+        let color = [
+            time.sin() * 0.5 + 0.5,
+            (time + 2.0).sin() * 0.5 + 0.5,
+            (time + 4.0).sin() * 0.5 + 0.5,
+            1.0
+        ];
+
+        let offset = [
+            (time * 0.5).sin() * 0.4,
+            (time * 0.5).cos() * 0.25,
+        ];
 
         let mut ctx = window.render_context();
-        let mut state = ctx.render_state();
+        let aspect_ratio = ctx.aspect_ratio();
 
-        if state.polygon_mode != polygon_mode {
-            state.polygon_mode = polygon_mode;
-            ctx.set_render_state(state);
-        }
-
+        ctx.set_uniform_float(shader, "uTime", time)?;
+        ctx.set_uniform_vec2(shader, "uOffset", offset)?;
+        ctx.set_uniform_float(shader, "uAspectRatio", aspect_ratio)?;
+        ctx.set_uniform_vec4(shader, "uColor", color)?;
         ctx.draw_mesh(mesh, shader)?;
 
         Ok(())
@@ -75,7 +81,7 @@ impl WindowHandler for QuadWindow {
 fn main() -> EngineResult<()> {
     let mut engine = Engine::new()?;
 
-    engine.create_window(WindowConfig { title: "Iron Engine - Render State".into(), clear_color: [0.08, 0.08, 0.1, 1.0], ..Default::default() }, QuadWindow::default())?;
+    engine.create_window(WindowConfig { title: "Iron Engine - Uniforms".into(), clear_color: [0.08, 0.08, 0.1, 1.0], ..Default::default() }, QuadWindow::default())?;
     engine.run(|_dt| {})?;
 
     Ok(())

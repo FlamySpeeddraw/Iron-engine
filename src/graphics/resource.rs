@@ -97,6 +97,15 @@ impl<T, K> ResourceStorage<T, K> {
 
         self.resources.get(&id.index)
     }
+
+
+    pub(crate) fn get_mut(&mut self, id: ResourceId<K>) -> Option<&mut T> {
+        if id.owner != self.owner {
+            return None;
+        }
+
+        self.resources.get_mut(&id.index)
+    }
     
 
     pub(crate) fn remove(&mut self, id: ResourceId<K>) -> Option<T> {
@@ -171,5 +180,29 @@ mod tests {
 
         assert_ne!(first, second);
         assert_eq!(storage.get(first), None);
+    }
+
+
+    #[test]
+    fn mutate_resource() {
+        let mut storage = ResourceStorage::<i32, TestResource>::new(RendererId::new());
+
+        let id = storage.insert(10);
+
+        *storage.get_mut(id).unwrap() = 42;
+
+        assert_eq!(storage.get(id), Some(&42));
+    }
+
+    
+    #[test]
+    fn reject_foreign_mutable_resource() {
+        let mut first = ResourceStorage::<i32, TestResource>::new(RendererId::new());
+
+        let mut second = ResourceStorage::<i32, TestResource>::new(RendererId::new());
+
+        let id = first.insert(10);
+
+        assert!(second.get_mut(id).is_none());
     }
 }

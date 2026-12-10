@@ -2,7 +2,7 @@ use std::path::Path;
 
 use glow::HasContext;
 
-use crate::{error::{EngineError, EngineResult}, graphics::{debug::DebugOutput, index_buffer::IndexBuffer, mesh::{Mesh, MeshId, MeshResource}, render_state::{RenderState}, resource::{RendererId, ResourceStorage}, shader::ShaderResource, vertex_array::{VertexArray, VertexArrayId, VertexArrayResource, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId, VertexBufferResource}}};
+use crate::{error::{EngineError, EngineResult}, graphics::{debug::DebugOutput, index_buffer::IndexBuffer, mesh::{Mesh, MeshId, MeshResource}, render_state::RenderState, resource::{RendererId, ResourceStorage}, shader::{ShaderResource}, uniform::UniformValue, vertex_array::{VertexArray, VertexArrayId, VertexArrayResource, VertexLayout}, vertex_buffer::{BufferUsage, VertexBuffer, VertexBufferId, VertexBufferResource}}};
 
 use super::shader::{Shader, ShaderId};
 
@@ -303,5 +303,19 @@ impl Renderer {
 
     pub(crate) fn reset_render_state(&mut self) {
         self.set_render_state(RenderState::default());
+    }
+
+
+    pub(crate) fn has_uniform(&mut self, shader_id: ShaderId, name: &str) -> EngineResult<bool> {
+        let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        shader.has_uniform(&self.gl, name)
+    }
+
+
+    pub(crate) fn set_uniform(&mut self, shader_id: ShaderId, name: &str, value: UniformValue) -> EngineResult<()> {
+        let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        shader.set_uniform(&self.gl, name, value)
     }
 }
