@@ -86,3 +86,27 @@ impl UniformValue {
         }
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+
+    #[test]
+    fn scalar_uniform_type() {
+        assert_eq!(UniformValue::Float(1.0).uniform_type(), UniformType::Float);
+    }
+
+
+    #[test]
+    fn vector_uniform_type() {
+        assert_eq!(UniformValue::Vec3([1.0, 2.0, 3.0]).uniform_type(), UniformType::Vec3);
+    }
+
+
+    #[test]
+    fn matrix_uniform_type() {
+        assert_eq!(UniformValue::Mat4([0.0; 16]).uniform_type(), UniformType::Mat4);
+    }
+}

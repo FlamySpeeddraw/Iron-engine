@@ -202,3 +202,90 @@ impl ShaderReflection {
         index < uniform.array_size
     }
 }
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+
+    #[test]
+    fn float_type_conversion() {
+        assert_eq!(UniformType::from_gl(glow::FLOAT), UniformType::Float);
+    }
+
+
+    #[test]
+    fn vector_type_conversion() {
+        assert_eq!(UniformType::from_gl(glow::FLOAT_VEC3), UniformType::Vec3);
+    }
+
+
+    #[test]
+    fn matrix_type_conversion() {
+        assert_eq!(UniformType::from_gl(glow::FLOAT_MAT4), UniformType::Mat4);
+    }
+
+
+    #[test]
+    fn unknown_type_conversion() {
+        assert_eq!(UniformType::from_gl(u32::MAX), UniformType::Unknown(u32::MAX));
+    }
+
+
+    #[test]
+    fn matching_types_are_accepted() {
+        assert!(UniformType::Vec3.accepts(UniformType::Vec3));
+    }
+
+
+    #[test]
+    fn mismatching_types_are_rejected() {
+        assert!(!UniformType::Vec3.accepts(UniformType::Float));
+    }
+
+
+    #[test]
+    fn sampler_accepts_integer() {
+        assert!(UniformType::Sampler2D.accepts(UniformType::Int));
+    }
+
+
+    #[test]
+    fn sampler_rejects_float() {
+        assert!(!UniformType::Sampler2D.accepts(UniformType::Float));
+    }
+
+
+    #[test]
+    fn array_element_lookup() {
+        let reflection = ShaderReflection { uniforms: vec![UniformInfo { name: "uLights[0]".into(), uniform_type: UniformType::Vec3, array_size: 4 }]};
+
+        assert!(reflection.uniform("uLights").is_some());
+        assert!(reflection.uniform("uLights[0]").is_some());
+        assert!(reflection.uniform("uLights[3]").is_some());
+
+        assert!(reflection.uniform("uLights[4]").is_none());
+        assert!(reflection.uniform("uLights[-1]").is_none());
+        assert!(reflection.uniform("uLights[]").is_none());
+    }
+
+
+    #[test]
+    fn structured_array_lookup() {
+        let reflection = ShaderReflection { uniforms: vec![UniformInfo { name: "uLights[0].position".into(), uniform_type: UniformType::Vec3, array_size: 4 }]};
+
+        assert!(reflection.uniform("uLights[2].position").is_some());
+        assert!(reflection.uniform("uLights[4].position").is_none());
+        assert!(reflection.uniform("uLights[2].color").is_none());
+    }
+
+
+    #[test]
+    fn scalar_uniform_lookup() {
+        let reflection = ShaderReflection { uniforms: vec![UniformInfo { name: "uTime".into(), uniform_type: UniformType::Float, array_size: 1 }]};
+
+        assert!(reflection.uniform("uTime").is_some());
+        assert!(reflection.uniform("uUnknown").is_none());
+    }
+}
