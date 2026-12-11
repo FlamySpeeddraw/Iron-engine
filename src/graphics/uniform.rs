@@ -85,6 +85,52 @@ impl UniformValue {
             Self::Mat4(_) => UniformType::Mat4
         }
     }
+
+
+    pub(crate) fn same_bits(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Bool(a), Self::Bool(b)) => a == b,
+
+            (Self::Int(a), Self::Int(b)) => a == b,
+
+            (Self::UInt(a), Self::UInt(b)) => a == b,
+
+            (Self::Float(a), Self::Float(b)) => {
+                a.to_bits() == b.to_bits()
+            }
+
+            (Self::Vec2(a), Self::Vec2(b)) => {
+                Self::float_slices_equal(a, b)
+            }
+
+            (Self::Vec3(a), Self::Vec3(b)) => {
+                Self::float_slices_equal(a, b)
+            }
+
+            (Self::Vec4(a), Self::Vec4(b)) => {
+                Self::float_slices_equal(a, b)
+            }
+
+            (Self::Mat2(a), Self::Mat2(b)) => {
+                Self::float_slices_equal(a, b)
+            }
+
+            (Self::Mat3(a), Self::Mat3(b)) => {
+                Self::float_slices_equal(a, b)
+            }
+
+            (Self::Mat4(a), Self::Mat4(b)) => {
+                Self::float_slices_equal(a, b)
+            }
+
+            _ => false,
+        }
+    }
+
+
+    fn float_slices_equal(a: &[f32], b: &[f32]) -> bool {
+        a.len() == b.len() && a.iter().zip(b.iter()).all(|(a, b)| a.to_bits() == b.to_bits())
+    }
 }
 
 
@@ -108,5 +154,108 @@ mod tests {
     #[test]
     fn matrix_uniform_type() {
         assert_eq!(UniformValue::Mat4([0.0; 16]).uniform_type(), UniformType::Mat4);
+    }
+
+
+    #[test]
+    fn identical_float_values() {
+        let a = UniformValue::Float(1.0);
+        let b = UniformValue::Float(1.0);
+
+        assert!(a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn different_float_values() {
+        let a = UniformValue::Float(1.0);
+        let b = UniformValue::Float(1.00001);
+
+        assert!(!a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn signed_zero_values() {
+        let a = UniformValue::Float(0.0);
+        let b = UniformValue::Float(-0.0);
+
+        assert!(!a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn identical_nan_values() {
+        let a = UniformValue::Float(f32::NAN);
+        let b = UniformValue::Float(f32::NAN);
+
+        assert!(a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn different_nan_values() {
+        let a = UniformValue::Float(f32::from_bits(0x7FC00001));
+        let b = UniformValue::Float(f32::from_bits(0x7FC00002));
+
+        assert!(!a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn identical_vectors() {
+        let a = UniformValue::Vec3([1.0, 2.0, 3.0]);
+        let b = UniformValue::Vec3([1.0, 2.0, 3.0]);
+
+        assert!(a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn different_vectors() {
+        let a = UniformValue::Vec3([1.0, 2.0, 3.0]);
+        let b = UniformValue::Vec3([1.0, 2.0, 4.0]);
+
+        assert!(!a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn identical_matrices() {
+        let a = UniformValue::Mat4([1.0; 16]);
+        let b = UniformValue::Mat4([1.0; 16]);
+
+        assert!(a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn different_matrices() {
+        let a = UniformValue::Mat4([1.0; 16]);
+
+        let mut matrix = [1.0; 16];
+        matrix[15] = 2.0;
+
+        let b = UniformValue::Mat4(matrix);
+
+        assert!(!a.same_bits(&b));
+    }
+
+
+    #[test]
+    fn different_uniform_types() {
+        let a = UniformValue::Int(1);
+        let b = UniformValue::Float(1.0);
+
+        assert!(!a.same_bits(&b));
+    }
+    
+
+    #[test]
+    fn vector_and_matrix_are_different() {
+        let a = UniformValue::Vec4([1.0; 4]);
+        let b = UniformValue::Mat2([1.0; 4]);
+
+        assert!(!a.same_bits(&b));
     }
 }

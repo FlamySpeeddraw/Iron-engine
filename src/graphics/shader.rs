@@ -27,7 +27,8 @@ struct CachedUniform {
 pub(crate) struct Shader {
     program: glow::NativeProgram,
     reflection: ShaderReflection,
-    uniform_cache: HashMap<String, CachedUniform>
+    uniform_cache: HashMap<String, CachedUniform>,
+    uniform_values: HashMap<glow::NativeUniformLocation, UniformValue>
 }
 
 
@@ -78,7 +79,7 @@ impl Shader {
 
             let reflection = ShaderReflection::new(gl, program);
 
-            Ok(Self { program, uniform_cache: HashMap::new(), reflection })
+            Ok(Self { program, uniform_cache: HashMap::new(), reflection, uniform_values: HashMap::new() })
         }
     }
 
@@ -188,19 +189,36 @@ impl Shader {
 
 
     pub(crate) fn prepare_uniform(&mut self, gl: &glow::Context, name: &str, value: &UniformValue) -> EngineResult<glow::NativeUniformLocation> {
-    let uniform = self.cached_uniform(gl, name)?;
+        let uniform = self.cached_uniform(gl, name)?;
 
-    let expected = uniform.uniform_type;
-    let received = value.uniform_type();
+        let expected = uniform.uniform_type;
+        let received = value.uniform_type();
 
-    if !expected.accepts(received) {
-        return Err(EngineError::UniformTypeMismatch { name: name.to_owned(), expected, received });
+        if !expected.accepts(received) {
+            return Err(EngineError::UniformTypeMismatch { name: name.to_owned(), expected, received });
+        }
+
+        uniform.location.clone().ok_or_else(|| {
+            EngineError::UniformNotWritable { name: name.to_owned() }
+        })
     }
 
-    uniform.location.clone().ok_or_else(|| {
-        EngineError::UniformNotWritable { name: name.to_owned() }
-    })
-}
+
+    pub(crate) fn is_uniform_value_cached(&self, location: &glow::NativeUniformLocation, value: &UniformValue) -> bool {
+        self.uniform_values.get(location).is_some_and(|cached| {
+            cached.same_bits(value)
+        })
+    }
+
+
+    pub(crate) fn cache_uniform_value(&mut self, location: glow::NativeUniformLocation, value: UniformValue) {
+        self.uniform_values.insert(location, value);
+    }
+    
+
+    pub(crate) fn invalidate_uniform_values(&mut self) {
+        self.uniform_values.clear();
+    }
 }
 
 

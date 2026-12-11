@@ -152,7 +152,11 @@ impl Renderer {
             return Ok(());
         }
 
+        self.check_gl_error()?;
+
         shader.bind(&self.gl);
+        
+        self.check_gl_error()?;
 
         self.active_shader = Some(id);
 
@@ -331,13 +335,31 @@ impl Renderer {
     pub(crate) fn set_uniform(&mut self, shader_id: ShaderId, name: &str, value: UniformValue) -> EngineResult<()> {
         let location = {
             let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+            let location = shader.prepare_uniform(&self.gl, name, &value)?;
 
-            shader.prepare_uniform(&self.gl, name, &value)?
+            if shader.is_uniform_value_cached(&location, &value) {
+                return Ok(());
+            }
+
+            location
         };
 
+        self.check_gl_error()?;
         self.bind_shader(shader_id)?;
-
+        
         value.upload(&self.gl, &location);
+
+        let result = self.check_gl_error();
+
+        let shader = self.shaders.get_mut(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
+
+        if let Err(error) = result {
+            shader.invalidate_uniform_values();
+
+            return Err(error);
+        }
+
+        shader.cache_uniform_value(location, value);
 
         Ok(())
     }
@@ -354,5 +376,18 @@ impl Renderer {
         let shader = self.shaders.get(shader_id).ok_or(EngineError::InvalidGraphicsResource)?;
 
         Ok(shader.uniform_info(name)?.cloned())
+    }
+
+
+    fn check_gl_error(&self) -> EngineResult<()> {
+        let error = unsafe {
+            self.gl.get_error()
+        };
+
+        if error != glow::NO_ERROR {
+            return Err(EngineError::OpenGlError(error));
+        }
+
+        Ok(())
     }
 }
